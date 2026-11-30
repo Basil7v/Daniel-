@@ -14,6 +14,19 @@ wss.on('connection', (ws) => {
     console.log('Device connected');
     
     ws.on('message', (message) => {
+        try {
+    const data = JSON.parse(message.toString());
+
+    if (data.type === 'ping') {
+        ws.send(JSON.stringify({
+            type: 'pong',
+            message: 'Connection successful!'
+        }));
+        return;
+    }
+} catch (error) {
+    console.log('Invalid test message');
+        }
         const msg = JSON.parse(message);
         if(msg.type === 'screenshot') {
             // Broadcast to admin dashboard
