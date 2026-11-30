@@ -1,12 +1,11 @@
 {
-  "name": "rat-server",
+  "name": "my-server",
   "version": "1.0.0",
   "main": "server.js",
-  "dependencies": {
-    "socket.io": "^4.5.0",
-    "socket.io-client": "^4.5.0"
-  },
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
   }
 }
