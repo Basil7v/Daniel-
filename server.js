@@ -6,6 +6,9 @@ const { WebSocketServer } = require('ws');
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
+app.get('/', (req, res) => {
+    res.send('WebSocket Server is Running Successfully!');
+});
 
 wss.on('connection', (ws) => {
     console.log('Device connected');
@@ -29,4 +32,8 @@ function broadcast(data) {
     });
 }
 
-server.listen(3000, () => console.log('Spy Server Running'));
+const PORT = process.env.PORT || 3000;
+
+server.listen(PORT, () => {
+    console.log(`Server Running on Port ${PORT}`);
+});
