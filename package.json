@@ -1,12 +1,13 @@
 {
-  "name": "my-server",
+  "name": "spy-server",
   "version": "1.0.0",
-  "main": "server.js",
+  "description": "PC Video Call Server",
+  "main": "index.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node index.js"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "ws": "^8.18.3"
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
   }
 }
