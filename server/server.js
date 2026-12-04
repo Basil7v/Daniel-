@@ -1,53 +1,51 @@
-const express = require('express');
+const WebSocket = require('ws');
 const http = require('http');
-const { WebSocketServer } = require('ws');
+const fs = require('fs');
 const path = require('path');
 
-const app = express();
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const server = http.createServer((req, res) => {
+    if (req.url === '/') {
+        fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(data);
+        });
+    } else {
+        res.writeHead(404);
+        res.end();
+    }
+});
 
-// Serve the HTML control panel
-app.use(express.static('public'));
-
-let clients = []; // Array of connected WebSocket clients
+const wss = new WebSocket.Server({ server });
 
 wss.on('connection', (ws) => {
     console.log('Client connected');
-    clients.push(ws);
+    
+    // Send initial status
+    ws.send(JSON.stringify({ type: 'status', message: 'Live Mirror' }));
 
     ws.on('message', (message) => {
-        // Check if the message is a video frame (Buffer) or JSON
-        if (Buffer.isBuffer(message)) {
-            // It's a video frame from the phone
-            // Broadcast to all other clients (your PC)
-            clients.forEach(client => {
-                if (client !== ws && client.readyState === 1) {
-                    client.send(message);
-                }
-            });
-        } else {
-            // It's a JSON command (like clicks)
-            const data = JSON.parse(message.toString());
+        try {
+            const data = JSON.parse(message);
             
-            if (data.type === 'click') {
-                // Send click from PC to Phone
-                // Note: In this setup, the phone is also a client, so we broadcast clicks too
-                clients.forEach(client => {
-                    if (client !== ws && client.readyState === 1) {
-                        client.send(JSON.stringify(data));
+            if (data.type === 'image') {
+                // Broadcast the image to all other clients
+                wss.clients.forEach((client) => {
+                    if (client.readyState === WebSocket.OPEN) {
+                        client.send(message);
                     }
                 });
             }
+        } catch (e) {
+            console.error('Error parsing message:', e);
         }
     });
 
     ws.on('close', () => {
         console.log('Client disconnected');
-        clients = clients.filter(c => c !== ws);
     });
 });
 
-server.listen(8080, () => {
-    console.log('Spy Server running on port 8080');
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 });
