@@ -1,42 +1,50 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Real-Time Spy Screen</title>
+    <title>Spy Remote Control</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #222; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        #container { text-align: center; }
-        #videoFeed { width: 640px; height: 480px; background: black; border: 2px solid #fff; }
+        body { margin: 0; background: #000; overflow: hidden; }
+        #videoFeed { width: 100vw; height: 100vh; object-fit: cover; }
+        #status { position: absolute; top: 10px; left: 10px; color: white; font-family: Arial; z-index: 10; }
     </style>
 </head>
 <body>
-    <div id="container">
-        <h1>Live Screen Mirror</h1>
-        <video id="screenVideo" autoplay playsinline style="width: 100%; max-width: 640px;"></video>
-    </div>
+    <div id="status">Connecting...</div>
+    <img id="videoFeed" src="" alt="Live Feed">
 
     <script>
-        const video = document.getElementById('screenVideo');
-        const socket = new WebSocket('wss://my-rat-server-uyzy.onrender.com');
+        const videoFeed = document.getElementById('videoFeed');
+        const status = document.getElementById('status');
+        
+        // Replace with your Render URL
+        const WS_URL = 'wss://my-rat-server-uyzy.onrender.com';
+        
+        const ws = new WebSocket(WS_URL);
 
-        socket.onopen = () => console.log('Connected to spy server');
+        ws.onopen = () => {
+            status.textContent = 'Connected';
+            console.log('Connected to server');
+        };
 
-        socket.onmessage = (event) => {
-            // Check if the message is a buffer (video frame)
-            if (event.data instanceof Blob || event.data instanceof ArrayBuffer) {
-                // Convert to a readable format for the video tag
-                const blob = new Blob([event.data], { type: 'video/mp4' });
-                video.src = URL.createObjectURL(blob);
-            } else {
-                // It's a JSON command (click)
-                const data = JSON.parse(event.data);
-                if (data.type === 'click') {
-                    console.log('Received click:', data.x, data.y);
-                    // You can add visual feedback here
-                }
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === 'status') {
+                status.textContent = data.message;
+            } else if (data.type === 'image') {
+                // Set the image source to the base64 string
+                videoFeed.src = 'data:image/jpeg;base64,' + data.image;
             }
         };
 
-        socket.onerror = (error) => console.error('WebSocket Error:', error);
+        ws.onerror = (error) => {
+            status.textContent = 'Error';
+            console.error('WebSocket error:', error);
+        };
+
+        ws.onclose = () => {
+            status.textContent = 'Disconnected';
+        };
     </script>
 </body>
 </html>
