@@ -1,51 +1,58 @@
+const express = require('express');
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 const WebSocket = require('ws');
+const path = require('path');
 
-const server = http.createServer((req, res) => {
-    if (req.url === '/') {
-        fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
-            res.writeHead(200, { 'Content-Type': 'text/html' });
-            res.end(data);
-        });
-    } else {
-        res.writeHead(404);
-        res.end();
-    }
-});
-
+const app = express();
+const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-wss.on('connection', (ws) => {
-    console.log('Client connected');
+// Store connected devices (in memory for this example)
+const devices = new Map();
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+// API Endpoint: Receive data from APK (Messages, Emails, etc.)
+app.post('/api/data', (req, res) => {
+    const { deviceId, type, content } = req.body;
     
-    // Send initial status
-    ws.send(JSON.stringify({ type: 'status', message: 'Live Mirror' }));
+    // Save data to memory or database
+    if (!devices.has(deviceId)) {
+        devices.set(deviceId, []);
+    }
+    devices.get(deviceId).push({ type, content, timestamp: new Date() });
+    
+    console.log(`Received ${type} from ${deviceId}`);
+    res.json({ status: 'ok' });
+});
+
+// WebSocket Connection: Real-time communication
+wss.on('connection', (ws, req) => {
+    const deviceId = req.url.split('=')[1]; // e.g., /?id=phone123
+    if (!deviceId) return ws.close();
+
+    devices.set(deviceId, []); // Initialize storage for this device
+    console.log(`Device ${deviceId} connected`);
+
+    // Send existing data to the new connection
+    ws.send(JSON.stringify({ type: 'sync', data: devices.get(deviceId) }));
 
     ws.on('message', (message) => {
-        try {
-            const data = JSON.parse(message);
-            
-            if (data.type === 'image') {
-                // Broadcast the image to all other clients
-                wss.clients.forEach((client) => {
-                    if (client.readyState === WebSocket.OPEN) {
-                        client.send(message);
-                    }
-                });
-            }
-        } catch (e) {
-            console.error('Error parsing message:', e);
+        const data = JSON.parse(message);
+        
+        // If the dashboard sends a command (e.g., "Open Camera")
+        if (data.command) {
+            console.log(`Command sent to ${deviceId}: ${data.command}`);
+            // You can broadcast this to other clients if needed
         }
     });
 
     ws.on('close', () => {
-        console.log('Client disconnected');
+        console.log(`Device ${deviceId} disconnected`);
     });
 });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+    console.log(`Spy Dashboard running on port ${PORT}`);
 });
